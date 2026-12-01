@@ -1,0 +1,8 @@
+# Runtime dependencies for the plugin launcher (scripts/launch_mcp.py).
+# Regenerate requirements.lock after editing:
+#   uv pip compile requirements.in --universal --python-version 3.10 --generate-hashes -o requirements.lock
+mcp==1.26.0
+python-dotenv
+pyyaml
+rapidfuzz
+requests

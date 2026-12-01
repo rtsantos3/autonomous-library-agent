@@ -44,3 +44,6 @@ tests/results/
 # Local development docs — never committed
 docs/journal_logs.md
 docs/plans/
+
+# Release artifacts built by scripts/release/build_deploy.sh
+dist/

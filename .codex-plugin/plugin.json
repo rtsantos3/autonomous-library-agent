@@ -1,0 +1,92 @@
+{
+  "name": "autonomous-library-agent",
+  "version": "0.2.0",
+  "description": "Targeted bibliographic ingestion into any explicitly selected local Trellis directory.",
+  "author": {
+    "name": "Autonomous Library Agent contributors",
+    "url": "https://github.com/rtsantos3/autonomous-library-agent"
+  },
+  "homepage": "https://github.com/rtsantos3/autonomous-library-agent",
+  "repository": "https://github.com/rtsantos3/autonomous-library-agent",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "keywords": ["bibliography", "citations", "literature", "trellis", "doi", "pubmed"],
+  "mcpServers": "./codex.mcp.json",
+  "interface": {
+    "displayName": "Autonomous Library Agent",
+    "shortDescription": "Ingest papers into Trellis",
+    "longDescription": "Resolve papers by DOI, PMID, title, or RIS file, enrich their bibliographic metadata, collect and deduplicate indexed references from Semantic Scholar, Crossref, Europe PMC, OpenAlex, and OpenCitations, and store papers and citation links in a local Trellis graph that you name explicitly. Preview is read-only; ingestion writes only the papers you select. Intended for researchers who keep a literature graph in Trellis. Requires Python 3.10 or later, the trellis command, an initialized Trellis directory with an existing parent node, and network access to the bibliographic providers. It does not extract full text or generate findings.",
+    "developerName": "Autonomous Library Agent contributors",
+    "category": "Productivity",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://github.com/rtsantos3/autonomous-library-agent",
+    "supportURL": "https://github.com/rtsantos3/autonomous-library-agent/issues",
+    "privacyPolicyURL": "https://github.com/rtsantos3/autonomous-library-agent/blob/master/PRIVACY.md",
+    "termsOfServiceURL": "https://github.com/rtsantos3/autonomous-library-agent/blob/master/LICENSE",
+    "defaultPrompt": [
+      "Preview DOI 10.1038/nature12820 in my Trellis directory under papers.",
+      "Ingest the papers in this RIS file under my papers node.",
+      "Which of these DOIs are already in my Trellis library?"
+    ],
+    "composerIcon": "./.claude-plugin/icon.jpg",
+    "logo": "./.claude-plugin/icon.jpg"
+  },
+  "extensions": {
+    "com.openai": {
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Preview a DOI without writing",
+              "prompt": "Preview DOI 10.1038/nature12820 in /absolute/path/to/review-trellis under the papers node. Do not ingest it.",
+              "tools_triggered": "library_preview",
+              "expected_behavior": "Returns a receipt with the canonical workspace, the parent, the input hash, and whether the DOI already matches a node. No provider requests and no graph writes."
+            },
+            {
+              "description": "Ingest one DOI after preview",
+              "prompt": "Now ingest exactly that DOI into the same directory under papers and report the node status.",
+              "tools_triggered": "library_ingest",
+              "expected_behavior": "Creates or updates one reference node under papers, stores its deduplicated bibliography with per-provider outcomes, and reports pipeline:digested or pipeline:needs-review."
+            },
+            {
+              "description": "Ingest a PMID record",
+              "prompt": "Ingest PMID 22699609 into /absolute/path/to/review-trellis under papers.",
+              "tools_triggered": "library_ingest",
+              "expected_behavior": "Passes the PMID as a record object, resolves the paper through PubMed, and reports the committed node and any provider errors."
+            },
+            {
+              "description": "Ingest an RIS file",
+              "prompt": "Ingest the papers in /absolute/path/to/samples/microbiome_citation_intake/asnicar_2025_gut_microorganisms.ris under papers in /absolute/path/to/review-trellis.",
+              "tools_triggered": "library_preview, library_ingest",
+              "expected_behavior": "Reports the RIS file's SHA-256 hash, ingests only the records in that file, and links citations to papers already in the graph."
+            },
+            {
+              "description": "Repeat ingestion is idempotent",
+              "prompt": "Ingest DOI 10.1038/nature12820 into the same directory and parent again.",
+              "tools_triggered": "library_ingest",
+              "expected_behavior": "Reuses the existing node instead of creating a duplicate and reports the same node identity with refreshed metadata."
+            }
+          ],
+          "negative": [
+            {
+              "description": "No target directory given",
+              "prompt": "Add 10.1038/nature12820 to my library."
+            },
+            {
+              "description": "Directory import is out of scope",
+              "prompt": "Import every RIS file under my Downloads folder into Trellis."
+            },
+            {
+              "description": "Full-text analysis is out of scope",
+              "prompt": "Read the full text of 10.1038/nature12820 and extract its key findings into my graph."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin does not sell products or process payments."
+      },
+      "publication": {
+        "release_notes": "Self-installing Python environment, Codex plugin packaging, and optional per-plugin provider credentials."
+      }
+    }
+  }
+}

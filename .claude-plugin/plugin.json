@@ -1,11 +1,16 @@
 {
   "name": "autonomous-library-agent",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Targeted bibliographic ingestion into any explicitly selected local Trellis directory.",
   "icon": "./.claude-plugin/icon.jpg",
   "homepage": "https://github.com/rtsantos3/autonomous-library-agent",
   "repository": "https://github.com/rtsantos3/autonomous-library-agent",
+  "documentationUrl": "https://github.com/rtsantos3/autonomous-library-agent#readme",
+  "supportUrl": "https://github.com/rtsantos3/autonomous-library-agent/issues",
+  "privacyPolicyUrl": "https://github.com/rtsantos3/autonomous-library-agent/blob/master/PRIVACY.md",
+  "termsOfServiceUrl": "https://github.com/rtsantos3/autonomous-library-agent/blob/master/LICENSE",
+  "keywords": ["bibliography", "citations", "literature", "trellis", "doi", "pubmed"],
   "author": {
     "name": "Autonomous Library Agent contributors"
   },
@@ -49,14 +54,14 @@
   "mcpServers": {
     "library": {
       "type": "stdio",
-      "command": "python",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/agent_mcp.py"],
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/launch_mcp.py"],
       "env": {
-        "LIBRARY_AGENT_NCBI_API_KEY": "${user_config.ncbi_api_key}",
-        "LIBRARY_AGENT_S2_API_KEY": "${user_config.s2_api_key}",
-        "LIBRARY_AGENT_OPENALEX_API_KEY": "${user_config.openalex_api_key}",
-        "LIBRARY_AGENT_OPENCITATIONS_ACCESS_TOKEN": "${user_config.opencitations_access_token}",
-        "LIBRARY_AGENT_CROSSREF_EMAIL": "${user_config.crossref_email}"
+        "LIBRARY_AGENT_USER_CONFIG_NCBI_API_KEY": "${user_config.ncbi_api_key}",
+        "LIBRARY_AGENT_USER_CONFIG_S2_API_KEY": "${user_config.s2_api_key}",
+        "LIBRARY_AGENT_USER_CONFIG_OPENALEX_API_KEY": "${user_config.openalex_api_key}",
+        "LIBRARY_AGENT_USER_CONFIG_OPENCITATIONS_ACCESS_TOKEN": "${user_config.opencitations_access_token}",
+        "LIBRARY_AGENT_USER_CONFIG_CROSSREF_EMAIL": "${user_config.crossref_email}"
       },
       "timeout": 1800000
     }
