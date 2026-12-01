@@ -45,6 +45,33 @@ async def _stop(process: asyncio.subprocess.Process) -> None:
     await process.wait()
 
 
+PROVIDER_SETTINGS = (
+    "NCBI_API_KEY",
+    "S2_API_KEY",
+    "OPENALEX_API_KEY",
+    "OPENCITATIONS_ACCESS_TOKEN",
+    "CROSSREF_EMAIL",
+)
+
+
+def _provider_environment() -> dict[str, str]:
+    """Provider settings come only from variables named for this plugin.
+
+    Claude Code substitutes its userConfig fields into LIBRARY_AGENT_USER_CONFIG_*.
+    Hosts without userConfig leave those templates literal; they fall back to an
+    explicitly exported LIBRARY_AGENT_* variable. Ambient provider keys set for
+    other tools are never forwarded. Direct Python/CLI use keeps its own settings.
+    """
+    environment = os.environ.copy()
+    for key in PROVIDER_SETTINGS:
+        configured = environment.get(f"LIBRARY_AGENT_USER_CONFIG_{key}", "")
+        if not configured or configured.startswith("${"):
+            configured = environment.get(f"LIBRARY_AGENT_{key}", "")
+        environment[key] = configured
+    environment["CROSSREF_MAILTO"] = ""
+    return environment
+
+
 async def invoke(
     operation: str,
     workspace: str,
@@ -71,6 +98,7 @@ async def invoke(
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         start_new_session=True,
+        env=_provider_environment(),
     )
     try:
         stdout, stderr = await asyncio.wait_for(

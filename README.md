@@ -49,63 +49,19 @@ in this repository.
 
 You need:
 
-- Python 3.10 or later.
+- Python 3.10 or later, available as `python3`.
 - Node.js 18 or later and npm for Trellis.
 - The `trellis` executable on `PATH`.
 - An initialized Trellis directory and an existing parent node for references.
-- Network access to bibliographic providers for ingestion.
+- Network access to bibliographic providers for ingestion, and to the Python
+  Package Index on the plugin's first start.
 
-The local adapter is tested on Linux and uses POSIX process-group cancellation.
-Windows users should use a compatible environment such as WSL.
+The plugin is tested on macOS and Linux and uses POSIX process groups and file
+locks. Windows users should use a compatible environment such as WSL.
 
 ## Installation
 
-### 1. Source checkout
-
-```bash
-git clone https://github.com/rtsantos3/autonomous-library-agent.git
-cd autonomous-library-agent
-export LIBRARY_AGENT_ROOT="$PWD"
-```
-
-For a release-pinned checkout:
-
-```bash
-git checkout v0.1.0
-```
-
-Keep the checkout at a specific reviewed commit or release tag for repeatable
-runs. Use the marketplace installation below if you prefer client-managed
-plugin files.
-
-### 2. Python environment
-
-For a **new** Conda environment:
-
-```bash
-conda env create -f environment.yml
-```
-
-If the environment already exists, do not recreate it. Activate it, then install
-the optional MCP adapter dependency:
-
-```bash
-conda activate autonomous-library-agent
-python -m pip install -r requirements-mcp.txt
-```
-
-Using one Python environment for the server and engine is the simplest setup.
-If you prefer separate environments, tell the server which Python runs the engine:
-
-```bash
-export LIBRARY_AGENT_PYTHON=/absolute/path/to/engine-python
-```
-
-Otherwise it uses its own Python interpreter. The plugin manifest starts
-`python`, so the Python with the MCP SDK must be on `PATH` when you launch your
-agent. The adapter itself does not install or download dependencies.
-
-### 3. Trellis workspace
+### 1. Trellis workspace
 
 Use an existing initialized Trellis directory and an existing parent node for
 references. No library registry is required.
@@ -130,43 +86,98 @@ when the slug is ambiguous.
 
 The local tools never initialize a graph or invent a parent node for you.
 
-### 4. Agent clients
+### 2. Agent clients
 
-All three local clients use the same stdio MCP server. These are agent-callable
-tools, not separate implementations of the ingestion pipeline.
-
-#### OMP
-
-```bash
-omp --plugin-dir "$LIBRARY_AGENT_ROOT"
-```
+Claude Code, Codex, and OMP install the plugin from this repository's
+marketplace. All three run the same stdio MCP server; these are agent-callable
+tools, not separate implementations of the ingestion pipeline. Restart the
+client after installing, and keep `trellis` on the `PATH` it starts with.
 
 #### Claude Code
 
 ```bash
-claude --plugin-dir "$LIBRARY_AGENT_ROOT"
+claude plugin marketplace add rtsantos3/autonomous-library-agent
+claude plugin install autonomous-library-agent@autonomous-library-agent
 ```
 
-To check the package and connection:
-
-```bash
-claude plugin validate "$LIBRARY_AGENT_ROOT"
-claude --plugin-dir "$LIBRARY_AGENT_ROOT" mcp list
-```
-
-The shared plugin manifest declares a 30-minute tool timeout. A shorter
-process-wide MCP deadline in the host can still take precedence; adjust that
-explicitly for longer runs.
+Claude Code prompts for the optional provider credentials described under
+[Credentials and permissions](#credentials-and-permissions).
 
 #### Codex
 
-Add the same server to `~/.codex/config.toml`, or to a trusted project's
-`.codex/config.toml`. Replace the absolute paths with your Python executable and
-source checkout:
+```bash
+codex plugin marketplace add rtsantos3/autonomous-library-agent
+codex plugin add autonomous-library-agent@autonomous-library-agent
+```
+
+The Codex manifest allows 10 minutes for the first start and 30 minutes per
+tool call. Check the resolved server with `codex mcp get library --json`.
+
+#### OMP
+
+```bash
+omp plugin marketplace add rtsantos3/autonomous-library-agent
+omp plugin install autonomous-library-agent@autonomous-library-agent
+```
+
+#### From a source checkout
+
+```bash
+git clone https://github.com/rtsantos3/autonomous-library-agent.git
+cd autonomous-library-agent
+git checkout v0.2.0
+export LIBRARY_AGENT_ROOT="$PWD"
+```
+
+Load the checkout for one session with `claude --plugin-dir "$LIBRARY_AGENT_ROOT"`
+or `omp --plugin-dir "$LIBRARY_AGENT_ROOT"`, or add it to Codex with
+`codex plugin marketplace add "$LIBRARY_AGENT_ROOT"`. Marketplace installs follow
+the default branch; use a tagged checkout when you need a fixed revision. Do not
+load both copies in the same session.
+
+### 3. First start
+
+The plugin starts [`scripts/launch_mcp.py`](scripts/launch_mcp.py) with
+`python3`. On the first start it creates a private virtual environment and
+installs the exact packages in [`requirements.lock`](requirements.lock): every
+package is pinned with SHA-256 hashes and installed from prebuilt wheels only,
+so no package build scripts run. It uses `uv` when available and `pip`
+otherwise. Later starts reuse the environment until the lockfile or interpreter
+changes.
+
+| Client | Environment location |
+|---|---|
+| Claude Code | The plugin's data directory, removed on uninstall |
+| Codex and OMP on macOS | `~/Library/Caches/autonomous-library-agent/venvs/` |
+| Codex and OMP on Linux | `$XDG_CACHE_HOME/autonomous-library-agent/venvs/` (default `~/.cache`) |
+
+Installer output goes to a `.log` file beside the environment. The first start
+takes a few seconds with prebuilt wheels. If your client gives up before it
+finishes, the installation continues and the next connection reuses it. To build
+the environment ahead of time from a checkout, run
+`python3 scripts/launch_mcp.py --setup`.
+
+### Manual environment
+
+Direct Python and CLI use, development, and the tests use the Conda environment
+instead of the plugin launcher. For a **new** environment:
+
+```bash
+conda env create -f environment.yml
+conda activate autonomous-library-agent
+python -m pip install -r requirements-mcp.txt
+```
+
+If the environment already exists, do not recreate it; activate it and install
+`requirements-mcp.txt`.
+
+To register that environment with Codex directly instead of installing the
+plugin, add this to `~/.codex/config.toml` or a trusted project's
+`.codex/config.toml`, replacing the absolute paths:
 
 ```toml
 [mcp_servers.library]
-command = "/absolute/path/to/mcp-python"
+command = "/absolute/path/to/env/bin/python"
 args = ["/absolute/path/to/autonomous-library-agent/scripts/agent_mcp.py"]
 tool_timeout_sec = 1800
 
@@ -174,21 +185,10 @@ tool_timeout_sec = 1800
 LIBRARY_AGENT_PYTHON = "/absolute/path/to/engine-python"
 ```
 
-The environment table is only needed when the server and engine use different
-Python interpreters. To find the executable in an activated environment, run
-`python -c "import sys; print(sys.executable)"`.
+The `env` table is only needed when the server and engine use different Python
+interpreters; otherwise the server runs the engine with its own interpreter.
 
-Inspect the resolved Codex configuration:
-
-```bash
-codex mcp get library --json
-```
-
-Some Codex versions use `tool_call_timeout_sec` instead of `tool_timeout_sec`.
-Use the spelling supported by your version and confirm that the resolved timeout
-is not null.
-
-#### Hermes
+### Hermes
 
 The Hermes integration lives in
 [LAD-LAB/KB-agent](https://github.com/LAD-LAB/KB-agent), under
@@ -301,10 +301,30 @@ source revision and runtime versions when comparing runs.
 
 ## Credentials and permissions
 
-Provider credentials come from the host environment, not tool arguments. The MCP
-adapter does not load a target directory's `.env` file. Optional settings are
-listed in [`templates/.env.example`](templates/.env.example). Public API access
-is subject to provider availability and rate limits.
+Provider credentials are optional; without them, requests use each provider's
+public rate limits. They come from plugin settings, never from tool arguments.
+
+In Claude Code, enter them in the plugin's configuration dialog. Each field is
+marked sensitive and defaults to empty. In Codex and OMP, which have no plugin
+settings dialog, export the variables below before starting the client:
+
+| Variable | Sent only to |
+|---|---|
+| `LIBRARY_AGENT_NCBI_API_KEY` | `eutils.ncbi.nlm.nih.gov` |
+| `LIBRARY_AGENT_S2_API_KEY` | `api.semanticscholar.org` |
+| `LIBRARY_AGENT_OPENALEX_API_KEY` | `api.openalex.org` |
+| `LIBRARY_AGENT_OPENCITATIONS_ACCESS_TOKEN` | `api.opencitations.net` |
+| `LIBRARY_AGENT_CROSSREF_EMAIL` | `api.crossref.org` |
+
+A value entered in Claude Code takes precedence over the variable. The MCP
+adapter never forwards provider keys set for other tools (such as an ambient
+`NCBI_API_KEY`) and does not load a target directory's `.env` file. Direct
+Python/CLI ingestion keeps the conventional settings in
+[`templates/.env.example`](templates/.env.example).
+
+Provider requests carry the selected identifiers and titles, not file paths,
+graph contents, or local files. See [PRIVACY.md](PRIVACY.md) for every network
+destination, including the package download on first start.
 
 The server runs with the local user's permissions. The workspace argument routes
 the operation; it is **not a filesystem sandbox**. Enable the plugin only in
@@ -362,6 +382,8 @@ a target for the local MCP tools.
 
 ## Architecture
 
+- [`scripts/launch_mcp.py`](scripts/launch_mcp.py): plugin entry point; builds
+  the locked Python environment and starts the server.
 - [`scripts/agent_mcp.py`](scripts/agent_mcp.py): shared local MCP server.
 - [`pipeline/local_agent.py`](pipeline/local_agent.py): one explicit request per
   worker process, with receipts and selected-target binding.
@@ -379,49 +401,43 @@ reuses non-empty S2 batch references, paginates S2 and Europe PMC retrieval, and
 hydrates OpenAlex targets in bounded batches. DOI conflicts remain distinct;
 ambiguous secondary identifiers cannot select a citation target.
 
-See [`AGENT-CONTRACT.md`](AGENT-CONTRACT.md) for the runtime contract and
-[`docs/citation_provider_prd.md`](docs/citation_provider_prd.md) for provider
+See [`AGENT-CONTRACT.md`](https://github.com/rtsantos3/autonomous-library-agent/blob/master/AGENT-CONTRACT.md)
+for the runtime contract and
+[`docs/citation_provider_prd.md`](https://github.com/rtsantos3/autonomous-library-agent/blob/master/docs/citation_provider_prd.md)
+for provider
 identity rules and acceptance criteria. Full-text extraction is a separate stage
 from this bibliographic pipeline.
 
 ## Distribution
 
-The repository includes a self-hosted catalog at
-[`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json).
-The same catalog supports OMP and Claude Code.
+One repository serves every client:
 
-After completing the Python/MCP and Trellis setup above, install with OMP:
+| Client | Manifest | MCP configuration |
+|---|---|---|
+| Claude Code, OMP | [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json) | Inline in the manifest |
+| Codex | [`.codex-plugin/plugin.json`](.codex-plugin/plugin.json) | [`codex.mcp.json`](codex.mcp.json) |
 
-```bash
-omp plugin marketplace add rtsantos3/autonomous-library-agent
-omp plugin install autonomous-library-agent@autonomous-library-agent
-```
-
-Or install with Claude Code:
-
-```bash
-claude plugin marketplace add rtsantos3/autonomous-library-agent
-claude plugin install autonomous-library-agent@autonomous-library-agent
-```
-
-Restart the client after installation. Start it with the Python environment
-containing the MCP SDK active, and keep `trellis` on `PATH`. These installs
-fetch plugin files; they do not install Python dependencies or Trellis.
-
-Marketplace installation and `--plugin-dir` are alternative ways to load the
-plugin. Do not load both copies in the same session. Codex uses the direct MCP
-configuration above rather than this catalog.
-
-The [GitHub releases](https://github.com/rtsantos3/autonomous-library-agent/releases)
-identify published versions. The marketplace follows the repository's default
-branch; use a release-pinned source checkout when you need a fixed revision.
+Claude Code and OMP read the catalog in
+[`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json); Codex reads
+[`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json). Keep the
+`version` fields of both manifests equal. Each release is a `vX.Y.Z` tag with a
+[GitHub release](https://github.com/rtsantos3/autonomous-library-agent/releases).
 This plugin has no separate npm package. Trellis has its own npm distribution.
 
-This is a self-hosted marketplace, not a listing in an Anthropic- or
-OMP-curated directory. Those directories have separate submission processes.
+These self-hosted marketplaces are not listings in a curated directory. For
+directory submissions, `scripts/release/build_deploy.sh [ref]` builds two
+artifacts from a release tag, both without tests and development documents:
 
-References: [Claude Code marketplace documentation](https://code.claude.com/docs/en/plugins/marketplace-reference)
-and the [OMP project](https://github.com/can1357/oh-my-pi).
+- The `deploy` branch: the source for
+  [Anthropic's plugin directory](https://claude.com/docs/plugins/submit). Push it,
+  then submit the repository with branch `deploy` and the repository root as
+  plugin path at [claude.ai/directory/manage](https://claude.ai/directory/manage).
+- `dist/autonomous-library-agent-<version>.zip`: the upload for
+  [OpenAI's plugin directory](https://developers.openai.com/plugins/deploy/desktop-only).
+  Plugins with a local MCP server are listed as desktop-only and require the
+  submitting organization to be allowlisted by OpenAI first.
+
+OMP has no curated directory; users install it from the marketplace above.
 
 ## Testing
 

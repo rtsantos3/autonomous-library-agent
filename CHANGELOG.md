@@ -3,6 +3,24 @@
 All notable changes to the autonomous-library-agent are recorded here. Format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.0] - 2026-12-01
+
+### Added
+- Codex plugin: `.codex-plugin/plugin.json`, `codex.mcp.json`, and a Codex
+  marketplace catalog. Codex installs the plugin from the same repository with
+  `codex plugin marketplace add` and `codex plugin add`, with a 10-minute first
+  start and a 30-minute tool timeout.
+- The plugin builds its own Python environment on first start from the
+  hash-pinned, wheels-only `requirements.lock`. Claude Code, Codex, and OMP need
+  only `python3` 3.10 or later and `trellis`; no Conda environment or `python`
+  on `PATH`.
+- Optional provider credentials: Claude Code prompts for them as sensitive
+  plugin settings; Codex and OMP read `LIBRARY_AGENT_*` variables. Provider keys
+  set for other tools are no longer forwarded to the MCP engine.
+- Directory listing metadata (icon, support, privacy, and terms links),
+  `PRIVACY.md`, and `scripts/release/build_deploy.sh`, which builds the
+  Anthropic `deploy` branch and the OpenAI submission ZIP.
+
 ## [0.1.0] - 2026-11-06
 
 ### Added

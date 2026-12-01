@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "library": {
+      "command": "python3",
+      "args": ["scripts/launch_mcp.py"],
+      "cwd": ".",
+      "env_vars": [
+        "LIBRARY_AGENT_NCBI_API_KEY",
+        "LIBRARY_AGENT_S2_API_KEY",
+        "LIBRARY_AGENT_OPENALEX_API_KEY",
+        "LIBRARY_AGENT_OPENCITATIONS_ACCESS_TOKEN",
+        "LIBRARY_AGENT_CROSSREF_EMAIL"
+      ],
+      "startup_timeout_sec": 600,
+      "tool_timeout_sec": 1800
+    }
+  }
+}
