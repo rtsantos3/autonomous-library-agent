@@ -4,6 +4,12 @@ import time
 from typing import Optional
 
 import requests
+import truststore
+
+# Verify TLS against the OS trust store, not only certifi's bundle, so requests
+# succeed behind TLS-inspecting proxies (e.g. Zscaler) whose root CA is
+# installed system-wide. All pipeline HTTP goes through this module.
+truststore.inject_into_ssl()
 
 
 class _RateLimiter:

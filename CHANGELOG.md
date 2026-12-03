@@ -3,6 +3,18 @@
 All notable changes to the autonomous-library-agent are recorded here. Format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- Provider requests verify TLS against the operating system's trust store
+  (`truststore`) instead of only the bundled `certifi` list. Ingestion now works
+  behind TLS-inspecting proxies such as Zscaler whose root certificate is
+  installed in the system keychain; previously every citation provider except
+  PubMed failed with `CERTIFICATE_VERIFY_FAILED`.
+- A PubMed record found by searching a DOI is accepted only when it carries
+  that DOI. A DOI that PubMed does not index (for example a Zenodo record) no
+  longer resolves to an unrelated paper.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

@@ -242,6 +242,37 @@ def test_fill_from_pubmed_malformed_xml_returns_prior_source_unchanged():
     assert data == before
 
 
+def test_fill_from_pubmed_rejects_doi_search_hit_with_other_doi():
+    # PubMed has no record for a Zenodo DOI and fuzzily returns an unrelated
+    # paper; with no known title, only the DOI comparison can reject it.
+    parsed = ingestion.ParseResult(
+        title=None,
+        doi="10.5281/zenodo.24144519",
+        pmid=None,
+        abstract=None,
+        authors=[],
+        year=None,
+        venue=None,
+    )
+    data = fields(doi="10.5281/zenodo.24144519", source="input-only")
+    before = dict(data)
+    unrelated = {
+        "title": "Ancient and Recent Riverine Gene Flow in Sailfin Silversides.",
+        "doi": "10.1111/unrelated.12345",
+        "pmid": "42270437",
+        "mesh": ["Killifishes"],
+    }
+
+    with (
+        patch("pipeline.ingestion._pubmed_search", return_value="42270437"),
+        patch("pipeline.ingestion._pubmed_fetch", return_value=unrelated),
+    ):
+        source = ingestion._fill_from_pubmed(parsed, data)
+
+    assert source == "input-only"
+    assert data == before
+
+
 def test_pubmed_fetch_missing_title_and_medline_date_year_fallback():
     xml = """
     <PubmedArticleSet>

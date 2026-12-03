@@ -18,3 +18,4 @@ dependencies:
   - pyyaml
   - pytest
   - rapidfuzz
+  - truststore

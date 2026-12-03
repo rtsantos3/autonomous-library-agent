@@ -556,6 +556,22 @@ def _fill_from_pubmed(parsed: ParseResult, fields: dict) -> str:
         if not pmid:
             return fields["source"]
         fetched = _pubmed_fetch(pmid)
+        # A hit from a DOI search must carry that DOI. PubMed esearch matches
+        # DOIs it does not index (e.g. Zenodo/DataCite) fuzzily, and with no
+        # known title the title check below cannot catch the unrelated paper.
+        if (
+            searched
+            and parsed.doi
+            and _doi_key(fetched.get("doi") or "") != _doi_key(parsed.doi)
+        ):
+            logger.warning(
+                "_fill_from_pubmed: DOI mismatch for pmid=%s (searched %s, got %s)"
+                " — skipping PubMed record",
+                pmid,
+                parsed.doi,
+                fetched.get("doi"),
+            )
+            return fields["source"]
         # When the PMID came from a search (not supplied by the caller), verify
         # the fetched title matches the known title before accepting the record.
         # PubMed esearch does fuzzy text matching and can return an unrelated
